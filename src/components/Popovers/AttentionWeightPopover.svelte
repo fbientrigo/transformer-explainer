@@ -4,13 +4,10 @@
 	import { gsap } from '~/utils/gsap';
 	import Matrix from '~/components/common/Matrix.svelte';
 	import { onDestroy, onMount } from 'svelte';
-	import resolveConfig from 'tailwindcss/resolveConfig';
-	import tailwindConfig from '../../../tailwind.config';
+	import { theme } from '~/constants/theme';
 	import { maskArray } from '~/utils/array';
 	import WeightPopoverCard from '../common/WeightPopoverCard.svelte';
 	import Katex from '~/utils/Katex.svelte';
-
-	const { theme } = resolveConfig(tailwindConfig);
 
 	const tokenGap = 6;
 
