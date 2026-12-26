@@ -1,4 +1,5 @@
 <script lang="ts">
+	import 'katex/dist/katex.min.css';
 	import '~/styles/app.css';
 	import '~/styles/global.scss';
 	import Topbar from '~/components/Topbar.svelte';
@@ -8,7 +9,6 @@
 	import { language } from '~/workshop/i18n';
 	import { onMount } from 'svelte';
 	import { Spinner } from 'flowbite-svelte';
-	import Alert from '~/components/Alert.svelte';
 import WorkshopToolbar from '~/components/workshop/WorkshopToolbar.svelte';
 import { presentationMode, presentationStep } from '~/workshop/state';
 import '~/workshop/presentation.css';
@@ -47,7 +47,7 @@ import '~/workshop/presentation.css';
 		if (target) {
 			intersectionObserver.observe(target);
 		}
-		window.addEventListener('scroll', handleMobileScrollX);
+		window.addEventListener('scroll', handleMobileScrollX, { passive: true });
 
 		return () => {
 			intersectionObserver.disconnect();
@@ -98,18 +98,7 @@ import '~/workshop/presentation.css';
 	</div>
 </div>
 
-<!-- <div class="alert">
-	<Alert />
-</div> -->
-
 <style lang="scss">
-	:global(.alert) {
-		position: fixed;
-		bottom: 1rem;
-		left: 1rem;
-		z-index: 9999;
-	}
-
 	#app {
 		height: 100vh;
 		min-width: 900px;
@@ -137,5 +126,7 @@ import '~/workshop/presentation.css';
 	}
 	.article {
 		padding-top: 2rem;
+		content-visibility: auto;
+		contain-intrinsic-size: 1px 2400px;
 	}
 </style>
