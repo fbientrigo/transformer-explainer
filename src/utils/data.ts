@@ -41,14 +41,17 @@ export const fakeRunWithCachedData = async ({
 	tokenIds.set(cachedData.tokenIds);
 
 	setTimeout(async () => {
-		await showFlowAnimation(cachedData.tokens.length, true);
-		adjustTemperature({
-			tokenizer,
-			logits: cachedData.logits,
-			temperature,
-			sampling
-		});
-		isModelRunning.set(false);
+		try {
+			await showFlowAnimation(cachedData.tokens.length, true);
+			adjustTemperature({
+				tokenizer,
+				logits: cachedData.logits,
+				temperature,
+				sampling
+			});
+		} finally {
+			isModelRunning.set(false);
+		}
 	}, 0);
 };
 
@@ -65,31 +68,38 @@ export const runModel = async ({
 }) => {
 	isModelRunning.set(true);
 
-	const { token_ids, input_tokens } = await getTokenization(tokenizer, input === '' ? ' ' : input);
+	try {
+		const { token_ids, input_tokens } = await getTokenization(tokenizer, input === '' ? ' ' : input);
 
-	let isOneTokenAdded: boolean;
-	tokens.set(input_tokens);
-	tokenIds.update((prev) => {
-		isOneTokenAdded =
-			prev.length === token_ids.length - 1 && prev.every((id, idx) => id === token_ids[idx]);
-		return token_ids;
-	});
+		let isOneTokenAdded: boolean;
+		tokens.set(input_tokens);
+		tokenIds.update((prev) => {
+			isOneTokenAdded =
+				prev.length === token_ids.length - 1 && prev.every((id, idx) => id === token_ids[idx]);
+			return token_ids;
+		});
 
-	const { logits, outputs } = await getData(token_ids);
+		const { logits, outputs } = await getData(token_ids);
 
-	const { probabilities, sampled } = getProbabilities({ tokenizer, logits, sampling, temperature });
+		const { probabilities, sampled } = getProbabilities({ tokenizer, logits, sampling, temperature });
 
-	modelData.set({ logits, outputs, probabilities, sampled });
+		modelData.set({ logits, outputs, probabilities, sampled });
 
-	// To ensure the animation starts after all elements have been rendered
-	setTimeout(async () => {
-		await showFlowAnimation(input_tokens.length, isOneTokenAdded);
+		// To ensure the animation starts after all elements have been rendered
+		setTimeout(async () => {
+			try {
+				await showFlowAnimation(input_tokens.length, isOneTokenAdded);
 
-		predictedToken.set(sampled);
-		// setPredictedTokenForAnimation(probabilities, sampled, sampling);
-
+				predictedToken.set(sampled);
+				// setPredictedTokenForAnimation(probabilities, sampled, sampling);
+			} finally {
+				isModelRunning.set(false);
+			}
+		}, 0);
+	} catch (error) {
 		isModelRunning.set(false);
-	}, 0);
+		throw error;
+	}
 };
 
 const _setPredictedTokenForAnimation = (

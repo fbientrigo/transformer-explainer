@@ -90,9 +90,11 @@ import { requestModelLoad, modelLoadError } from '~/workshop/state';
 		// Create a URL for the Blob
 		const url = URL.createObjectURL(blob);
 
-		// Create ONNX session using the Blob URL
+		// Create ONNX session using the Blob URL and release the Blob once loaded
 		const session = await ort.InferenceSession.create(url, {
 			// logSeverityLevel: 0
+		}).finally(() => {
+			URL.revokeObjectURL(url);
 		});
 
 		activeTokenizer = tokenizer;
@@ -134,7 +136,7 @@ import { requestModelLoad, modelLoadError } from '~/workshop/state';
 				try {
 					const cachedData = await loadCachedData($selectedExampleIdx);
 					if (revision !== inputRevision) return; // ignore stale asynchronous selections
-					void fakeRunWithCachedData({
+					await fakeRunWithCachedData({
 						cachedData,
 						tokenizer: cachedTokenDecoder(cachedData),
 						temperature: $temperature,
@@ -146,12 +148,17 @@ import { requestModelLoad, modelLoadError } from '~/workshop/state';
 				return;
 			}
 			// Real inference requires the explicitly loaded tokenizer and ONNX session.
-			void runModel({
-				tokenizer: activeTokenizer,
-				input: $inputText.trim(),
-				temperature: $temperature,
-				sampling: $sampling
-			});
+			modelLoadError.set(null);
+			try {
+				await runModel({
+					tokenizer: activeTokenizer,
+					input: $inputText.trim(),
+					temperature: $temperature,
+					sampling: $sampling
+				});
+			} catch (error) {
+				modelLoadError.set(error instanceof Error ? error.message : String(error));
+			}
 		};
 
 		const unsubscribeInputText = inputText.subscribe((value) => {
@@ -245,15 +252,13 @@ import { requestModelLoad, modelLoadError } from '~/workshop/state';
 					<Attention className="step" />
 					<Mlp className="step" />
 				</div>
-				<div
-					class="block-steps next"
-					class:hide={!$isOnBlockTransition}
-					class:initial={$blockIdx === 0}
-				>
-					<QKV className="step" />
-					<Attention className="step" />
-					<Mlp className="step" />
-				</div>
+				{#if $isOnBlockTransition}
+					<div class="block-steps next" class:initial={$blockIdx === 0}>
+						<QKV className="step" />
+						<Attention className="step" />
+						<Mlp className="step" />
+					</div>
+				{/if}
 				<div class="transition-watch" class:hide={!$isOnBlockTransition}></div>
 			</div>
 			<SubsequentBlocks className="step" />

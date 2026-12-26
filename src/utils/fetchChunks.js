@@ -3,11 +3,21 @@ const CACHE_NAME = `${CACHE_PREFIX}-v2`;
 
 /** @param {string[]} chunkUrls @returns {Promise<{hasCache: boolean, modelBuffers: ArrayBuffer[]}>} */
 async function fetchModelChunks(chunkUrls) {
-	await clearOldCaches();
+	/** @type {Cache | null} */
+	let cache = null;
+	if (typeof caches !== 'undefined') {
+		try {
+			await clearOldCaches();
+			cache = await caches.open(CACHE_NAME);
+		} catch {
+			cache = null;
+		}
+	}
 
 	let hasCache = false;
-	const cache = await caches.open(CACHE_NAME);
-	const cachedResponses = await Promise.all(chunkUrls.map((url) => cache.match(url)));
+	const cachedResponses = cache
+		? await Promise.all(chunkUrls.map((url) => cache.match(url)))
+		: [];
 
 	// add cache
 	const fetchPromises = chunkUrls.map((url, index) => {
@@ -15,7 +25,9 @@ async function fetchModelChunks(chunkUrls) {
 			// console.log(`Fetching and caching: ${url}`);
 			return fetch(url).then((response) => {
 				if (response.ok) {
-					cache.put(url, response.clone());
+					if (cache) {
+						void cache.put(url, response.clone()).catch(() => {});
+					}
 					return response.arrayBuffer();
 				} else {
 					throw new Error(`Failed to fetch ${url}`);
