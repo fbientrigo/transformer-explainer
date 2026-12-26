@@ -1,9 +1,7 @@
 <script lang="ts">
 	import * as d3 from 'd3';
-	import tailwindConfig from '../../../tailwind.config';
-	import resolveConfig from 'tailwindcss/resolveConfig';
-
-	const { theme } = resolveConfig(tailwindConfig);
+	import { onDestroy } from 'svelte';
+	import { theme } from '~/constants/theme';
 	type MatrixCell = { cell: number | null; rowIndex: number; colIndex: number };
 
 	export let data: (number | null)[][];
@@ -217,9 +215,12 @@
 
 	// highlighting
 	let animationFrame: number;
-	$: {
+	let hadHighlight = false;
+	$: if (svgEl && (highlightRow !== undefined || highlightCol !== undefined || hadHighlight)) {
+		hadHighlight = highlightRow !== undefined || highlightCol !== undefined;
 		cancelAnimationFrame(animationFrame);
 		animationFrame = requestAnimationFrame(() => {
+			if (!svgEl) return;
 			d3.select<SVGSVGElement, unknown>(svgEl)
 				.selectAll<SVGElement, MatrixCell>(shape)
 				.attr('class', function (d) {
@@ -242,6 +243,10 @@
 				});
 		});
 	}
+
+	onDestroy(() => {
+		cancelAnimationFrame(animationFrame);
+	});
 
 	// tooltip
 	let tooltipData: string | { component: import('svelte').ComponentType; props?: Record<string, unknown> } | null = null;

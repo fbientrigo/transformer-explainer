@@ -43,48 +43,53 @@
 	});
 
 	//set popover pos
+	const setPosition = () => {
+		const scrollLeft = window.scrollX;
+		const topbarHeight = document.querySelector<HTMLElement>('.top-bar')?.offsetHeight;
+
+		const embedding = document.querySelector<HTMLElement>('.step.qkv .content');
+		const mlp = document.querySelector<HTMLElement>('.step.mlp .content');
+		const mlpDown = document.querySelector<HTMLElement>('.step.mlp .second-layer');
+		const attention = document.querySelector<HTMLElement>('.step.attention .content .multi-head');
+		const softmax = document.querySelector<HTMLElement>('.step.transformer-blocks .content');
+
+		if (!topbarHeight || !embedding || !mlp || !mlpDown || !attention || !softmax) return;
+		const embeddingRect = embedding.getBoundingClientRect();
+		const mlpRect = mlp.getBoundingClientRect();
+		const mlpDownRect = mlpDown.getBoundingClientRect();
+		const attentionRect = attention.getBoundingClientRect();
+		const softmaxRect = softmax.getBoundingClientRect();
+
+		qkvPos = { left: embeddingRect.right + scrollLeft, top: embeddingRect.top - topbarHeight };
+		mlpPos = { left: mlpRect.left + scrollLeft, top: mlpRect.top - topbarHeight };
+		mlpDownPos = { left: mlpDownRect.left + scrollLeft, top: mlpDownRect.top - topbarHeight };
+		attentionPos = {
+			left: attentionRect.right + scrollLeft,
+			top: attentionRect.top + attentionRect.height / 2 - topbarHeight
+		};
+		softmaxPos = {
+			left: softmaxRect.left + scrollLeft,
+			top: softmaxRect.top - topbarHeight
+		};
+	};
+
 	onMount(() => {
-		const setPosition = () => {
-			const scrollLeft = window.scrollX;
-			const topbarHeight = document.querySelector<HTMLElement>('.top-bar')?.offsetHeight;
-
-			const embedding = document.querySelector<HTMLElement>('.step.qkv .content');
-			const mlp = document.querySelector<HTMLElement>('.step.mlp .content');
-			const mlpDown = document.querySelector<HTMLElement>('.step.mlp .second-layer');
-			const attention = document.querySelector<HTMLElement>('.step.attention .content .multi-head');
-			const softmax = document.querySelector<HTMLElement>('.step.transformer-blocks .content');
-
-			if (!topbarHeight || !embedding || !mlp || !mlpDown || !attention || !softmax) return;
-			const embeddingRect = embedding.getBoundingClientRect();
-			const mlpRect = mlp.getBoundingClientRect();
-			const mlpDownRect = mlpDown.getBoundingClientRect();
-			const attentionRect = attention.getBoundingClientRect();
-			const softmaxRect = softmax.getBoundingClientRect();
-
-			qkvPos = { left: embeddingRect.right + scrollLeft, top: embeddingRect.top - topbarHeight };
-			mlpPos = { left: mlpRect.left + scrollLeft, top: mlpRect.top - topbarHeight };
-			mlpDownPos = { left: mlpDownRect.left + scrollLeft, top: mlpDownRect.top - topbarHeight };
-			attentionPos = {
-				left: attentionRect.right + scrollLeft,
-				top: attentionRect.top + attentionRect.height / 2 - topbarHeight
-			};
-			softmaxPos = {
-				left: softmaxRect.left + scrollLeft,
-				top: softmaxRect.top - topbarHeight
-			};
+		let posRaf = 0;
+		const schedulePosition = () => {
+			if (!$weightPopover || posRaf) return;
+			posRaf = requestAnimationFrame(() => {
+				posRaf = 0;
+				setPosition();
+			});
 		};
 
-		setPosition();
-
-		resizeObserver = new ResizeObserver((entries) => {
-			setPosition();
-		});
+		resizeObserver = new ResizeObserver(schedulePosition);
 		const elements = document?.querySelectorAll('.resize-watch');
 		elements.forEach((el) => resizeObserver.observe(el));
 
 		return () => {
-			const mainSection = document.querySelector('.main-section');
-			mainSection?.removeEventListener('click', handleOutsideClick);
+			if (posRaf) cancelAnimationFrame(posRaf);
+			resizeObserver.disconnect();
 		};
 	});
 
@@ -95,12 +100,13 @@
 	let y = 0;
 
 	function handleMouseMove(e: MouseEvent) {
+		if (!isVisible) return;
 		x = e.clientX + 10;
 		y = e.clientY + 10;
 	}
 
 	onMount(() => {
-		window.addEventListener('mousemove', handleMouseMove);
+		window.addEventListener('mousemove', handleMouseMove, { passive: true });
 
 		const unsubscribe = weightPopover.subscribe((value) => {
 			if (!value) {
@@ -108,6 +114,7 @@
 				removeAttentionPathHighlight();
 				return;
 			}
+			setPosition();
 
 			if (value === 'attention') {
 				highlightAttentionPath();

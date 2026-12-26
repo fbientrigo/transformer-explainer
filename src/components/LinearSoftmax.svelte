@@ -1,11 +1,8 @@
 <script lang="ts">
-	import { Tooltip } from 'flowbite-svelte';
 	import { setContext, getContext, onMount } from 'svelte';
 	import classNames from 'classnames';
 	import { gsap, Flip } from '~/utils/gsap';
 	import { tick } from 'svelte';
-	import tailwindConfig from '../../tailwind.config';
-	import resolveConfig from 'tailwindcss/resolveConfig';
 	import {
 		rootRem,
 		temperature,
@@ -17,7 +14,6 @@
 	} from '~/store';
 	import { expandedBlock, predictedToken, highlightedIndex, modelData } from '~/store';
 	import ProbabilityBars from './ProbabilityBars.svelte';
-	import Katex from '~/utils/Katex.svelte';
 	import { ga } from '~/utils/event';
 	import { EyeOutline, ZoomInOutline } from 'flowbite-svelte-icons';
 	import { fade } from 'svelte/transition';
@@ -229,6 +225,7 @@
 					<div
 						role="group"
 						class="text-box"
+						title={`Token ID: ${tokenIds[idx]}`}
 						on:mouseenter={() => (hoveredIndex = idx)}
 						on:mouseleave={() => (hoveredIndex = null)}
 						class:highlight={idx === hoveredIndex}
@@ -236,9 +233,6 @@
 						class:final_token_highlight={$predictedToken?.rank === idx}
 					>
 						<span>{item.token.trim() === '' ? '\u00A0' : item.token}</span>
-						<Tooltip class="softmax-tooltip" type="light">
-							Token ID: <span class="number">{tokenIds[idx]}</span>
-						</Tooltip>
 					</div>
 				{/each}
 			</div>
@@ -289,6 +283,7 @@
 									<div
 										role="group"
 										class="text-box text-center"
+										title={`logit(${tokenIds[idx]}) = ${logit?.toFixed(2)}`}
 										on:mouseenter={() => (hoveredIndex = idx)}
 										on:mouseleave={() => (hoveredIndex = null)}
 										class:highlight={idx === hoveredIndex}
@@ -297,9 +292,6 @@
 									>
 										<span class="number">{logit?.toFixed(2)}</span>
 									</div>
-									<Tooltip class="softmax-tooltip" type="light">
-										<Katex math={`\\text{logit}_{${tokenIds[idx]}}`}></Katex>
-									</Tooltip>
 								{/if}
 							{/each}
 						</div>
@@ -309,6 +301,7 @@
 									<div
 										role="group"
 										class="text-box text-center"
+										title={`${logits[idx]?.toFixed(2)} / ${$temperature}`}
 										on:mouseenter={() => (hoveredIndex = idx)}
 										on:mouseleave={() => (hoveredIndex = null)}
 										class:highlight={idx === hoveredIndex}
@@ -317,9 +310,6 @@
 									>
 										<span class="number">{logit?.toFixed(2)}</span>
 									</div>
-									<Tooltip class="softmax-tooltip" type="light">
-										<Katex math={`${logits[idx]?.toFixed(2)} / ${$temperature}`}></Katex>
-									</Tooltip>
 								{/if}
 							{/each}
 						</div>
@@ -339,9 +329,9 @@
 											class:filtered={$sampling.value > idx}
 										>
 											{#if logit === Infinity}
-												<span class="infinity"><Katex math={'\\infty'} /></span>
+												<span class="infinity">∞</span>
 											{:else if logit === -Infinity}
-												<span class="infinity"><Katex math={'-\\infty'} /></span>
+												<span class="infinity">−∞</span>
 											{:else}
 												<span class="number">{logit?.toFixed(2)}</span>
 											{/if}
@@ -354,6 +344,7 @@
 										<div
 											role="group"
 											class="text-box text-center"
+											title={`sum = ${cumulativeProbabilities[idx]?.toFixed(2)}`}
 											on:mouseenter={() => (hoveredIndex = idx)}
 											on:mouseleave={() => (hoveredIndex = null)}
 											class:highlight={idx === hoveredIndex}
@@ -370,9 +361,6 @@
 												>
 											{/if}
 										</div>
-										<Tooltip class="softmax-tooltip" type="light">
-											sum=<Katex math={`${cumulativeProbabilities[idx]?.toFixed(2)}`}></Katex>
-										</Tooltip>
 									{/if}
 								{/each}
 							{/if}

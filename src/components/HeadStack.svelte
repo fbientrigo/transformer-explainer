@@ -52,45 +52,47 @@
 	});
 
 	let currentHeadIdx = $attentionHeadIdxTemp;
-
-	attentionHeadIdxTemp.subscribe((newIdx) => {
-		if (newIdx === currentHeadIdx) return;
-
-		// 12->1
-		if (currentHeadIdx === $modelMeta.attention_head_num - 1 && newIdx === 0) {
-			animateForwardTransition();
-			currentHeadIdx = newIdx;
-			return;
-		}
-		// 1->12
-		if (newIdx === $modelMeta.attention_head_num - 1 && currentHeadIdx === 0) {
-			animateBackwardTransition();
-			currentHeadIdx = newIdx;
-			return;
-		}
-
-		if (newIdx > currentHeadIdx) {
-			animateForwardTransition();
-			currentHeadIdx = newIdx;
-			return;
-		}
-
-		if (newIdx < currentHeadIdx) {
-			animateBackwardTransition();
-			currentHeadIdx = newIdx;
-			return;
-		}
-	});
-
 	let container: HTMLDivElement;
 	let heads: Element[] = [];
 	let disablePagination = false;
+	let tl: GSAPTimeline | undefined;
 
 	onMount(() => {
 		heads = Array.from(container.children);
-	});
+		const unsubscribeHead = attentionHeadIdxTemp.subscribe((newIdx) => {
+			if (newIdx === currentHeadIdx) return;
 
-	let tl: GSAPTimeline | undefined;
+			// 12->1
+			if (currentHeadIdx === $modelMeta.attention_head_num - 1 && newIdx === 0) {
+				animateForwardTransition();
+				currentHeadIdx = newIdx;
+				return;
+			}
+			// 1->12
+			if (newIdx === $modelMeta.attention_head_num - 1 && currentHeadIdx === 0) {
+				animateBackwardTransition();
+				currentHeadIdx = newIdx;
+				return;
+			}
+
+			if (newIdx > currentHeadIdx) {
+				animateForwardTransition();
+				currentHeadIdx = newIdx;
+				return;
+			}
+
+			if (newIdx < currentHeadIdx) {
+				animateBackwardTransition();
+				currentHeadIdx = newIdx;
+				return;
+			}
+		});
+
+		return () => {
+			unsubscribeHead();
+			tl?.kill();
+		};
+	});
 
 	const animateForwardTransition = () => {
 		if (tl) {

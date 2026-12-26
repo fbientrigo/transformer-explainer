@@ -1,11 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import * as d3 from 'd3';
-	import tailwindConfig from '../../../tailwind.config';
-	import resolveConfig from 'tailwindcss/resolveConfig';
+	import { theme } from '~/constants/theme';
 	import { vectorHeight } from '~/store';
-
-	const { theme } = resolveConfig(tailwindConfig);
 
 	let visibleDimension = Math.floor($vectorHeight * 3.5) * 4;
 	export let active: boolean = false;
@@ -13,6 +10,7 @@
 	export let colorScale: string | ((t: number, i: number) => string) | undefined = undefined;
 
 	let canvas: HTMLCanvasElement;
+	let hovered = false;
 
 	const lineHeight = 1;
 
@@ -26,6 +24,7 @@
 			: d3.interpolate(theme.colors[colorKey][100], theme.colors[colorKey][400]);
 
 	function drawCanvas(colorForValue: (value: number, index: number) => string) {
+		if (!canvas || (!active && !hovered)) return;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 
@@ -33,19 +32,25 @@
 		if (!parent) return;
 		const width = parent.clientWidth;
 		const height = parent.clientHeight;
+		if (!width || !height) return;
 
-		ctx.clearRect(0, 0, width, height);
-
-		let pixelRatio = 4;
-		canvas.width = width * pixelRatio;
-		canvas.height = height * pixelRatio;
+		const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+		const targetWidth = Math.max(1, Math.round(width * pixelRatio));
+		const targetHeight = Math.max(1, Math.round(height * pixelRatio));
+		if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+			canvas.width = targetWidth;
+			canvas.height = targetHeight;
+		} else {
+			ctx.clearRect(0, 0, targetWidth, targetHeight);
+		}
 		canvas.style.width = `${width}px`;
 		canvas.style.height = `${height}px`;
 
+		const rowStep = lineHeight * pixelRatio;
 		for (let i = 0; i < height / lineHeight; i++) {
 			const value = data[i];
 			ctx.fillStyle = colorForValue(value, i);
-			ctx.fillRect(0, i * lineHeight * pixelRatio, width * pixelRatio, lineHeight * pixelRatio);
+			ctx.fillRect(0, i * rowStep, targetWidth, rowStep);
 		}
 	}
 
@@ -59,9 +64,27 @@
 	$: if (data && canvas) {
 		drawCanvas(color);
 	}
+
+	$: if (active && canvas) {
+		drawCanvas(color);
+	}
 </script>
 
-<canvas class:active bind:this={canvas}></canvas>
+<canvas
+	width="0"
+	height="0"
+	class:active
+	bind:this={canvas}
+	on:mouseenter={() => {
+		if (!hovered) {
+			hovered = true;
+			drawCanvas(color);
+		}
+	}}
+	on:mouseleave={() => {
+		hovered = false;
+	}}
+></canvas>
 
 <style lang="scss">
 	canvas {

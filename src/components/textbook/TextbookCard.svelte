@@ -10,6 +10,7 @@
 	export let onClose: () => void;
 
 	$: localizedPages = $language === 'es' ? textPages.map((page) => ({ ...page, ...(bookEs[page.id] || {}) })) : textPages;
+	$: activePage = localizedPages[$textbookCurrentPage];
 
 	let cardElement: HTMLDivElement;
 
@@ -246,17 +247,17 @@
 		<div class="card-body">
 			<div class="text-carousel">
 				<div class="carousel-content">
-					{#each localizedPages as page, index}
-						<div class="carousel-slide" class:active={$textbookCurrentPage === index}>
+					{#if activePage}
+						<div class="carousel-slide active">
 							<div class="textbook-content">
-								{#if page.component}
-									<svelte:component this={page.component} />
-								{:else if page.content}
-									{@html page.content}
+								{#if activePage.component}
+									<svelte:component this={activePage.component} />
+								{:else if activePage.content}
+									{@html activePage.content}
 								{/if}
 							</div>
 						</div>
-					{/each}
+					{/if}
 				</div>
 
 				<TextbookNavigation textPages={localizedPages} />
@@ -276,8 +277,7 @@
 			0 12px 32px rgba(0, 0, 0, 0.12),
 			0 4px 8px rgba(0, 0, 0, 0.06);
 		border-radius: 0.6rem;
-		backdrop-filter: blur(10px);
-		background: rgba(255, 255, 255, 0.4);
+		background: rgba(255, 255, 255, 0.94);
 		display: flex;
 		flex-direction: column;
 		user-select: none;

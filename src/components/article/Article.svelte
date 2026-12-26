@@ -1,6 +1,4 @@
 <script>
-	import tailwindConfig from '../../../tailwind.config';
-	import resolveConfig from 'tailwindcss/resolveConfig';
 	import Katex from '~/utils/Katex.svelte';
 </script>
 
@@ -108,7 +106,7 @@
 			embedding. Let’s see how each of these steps is done.
 		</p>
 		<div class="figure">
-			<img src="./article_assets/embedding.png" width="65%" alt="Token and positional embeddings" />
+			<img src="./article_assets/embedding.png" width="65%" loading="lazy" decoding="async" alt="Token and positional embeddings" />
 		</div>
 		<div class="figure-caption">
 			Figure <span class="attention">1</span>. Expanding the Embedding layer view, showing how the
@@ -228,7 +226,7 @@
 			<h4>Step 1: Query, Key, and Value Matrices</h4>
 
 			<div class="figure pt-10">
-				<img src="./article_assets/QKV.png" width="80%" alt="Query, key, and value projections" />
+				<img src="./article_assets/QKV.png" width="80%" loading="lazy" decoding="async" alt="Query, key, and value projections" />
 				<div class="text-xs">
 					<Katex
 						displayMode
@@ -295,7 +293,7 @@
 			</p>
 
 			<div class="figure">
-				<img src="./article_assets/attention.png" width="80%" style="vertical-align: middle" alt="Causal self-attention" />
+				<img src="./article_assets/attention.png" width="80%" loading="lazy" decoding="async" style="vertical-align: middle" alt="Causal self-attention" />
 			</div>
 			<div class="figure-caption">
 				Figure <span class="attention">3</span>. Using Query, Key, and Value matrices to calculate
@@ -341,7 +339,7 @@
 		<h3>MLP: Multi-Layer Perceptron</h3>
 
 		<div class="figure">
-			<img src="./article_assets/mlp.png" width="70%" style="vertical-align: middle" alt="Transformer MLP block" />
+			<img src="./article_assets/mlp.png" width="70%" loading="lazy" decoding="async" style="vertical-align: middle" alt="Transformer MLP block" />
 		</div>
 		<div class="figure-caption">
 			Figure <span class="attention">4</span>. Using MLP layer to project the self-attention
@@ -393,7 +391,7 @@
 		</p>
 
 		<div class="figure py-5">
-			<img src="./article_assets/softmax.png" width="70%" alt="Softmax token probabilities" />
+			<img src="./article_assets/softmax.png" width="70%" loading="lazy" decoding="async" alt="Softmax token probabilities" />
 		</div>
 		<div class="figure-caption">
 			Figure <span class="attention">5</span>. Each token in the vocabulary is assigned a

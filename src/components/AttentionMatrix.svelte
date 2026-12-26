@@ -14,9 +14,8 @@
 	import Matrix from '~/components/common/Matrix.svelte';
 	import { gsap } from '~/utils/gsap';
 	import { maskArray } from '~/utils/array';
-	import { getContext, onMount } from 'svelte';
-	import resolveConfig from 'tailwindcss/resolveConfig';
-	import tailwindConfig from '../../tailwind.config';
+	import { getContext, onMount, tick } from 'svelte';
+	import { theme } from '~/constants/theme';
 	import * as d3 from 'd3';
 	import Katex from '~/utils/Katex.svelte';
 	import { Tooltip } from 'flowbite-svelte';
@@ -26,8 +25,6 @@
 	import TextbookTooltip from '~/components/common/TextbookTooltip.svelte';
 	import { textPages } from '~/utils/textbookPages';
 	import { highlightAttentionPath, removeAttentionPathHighlight } from '~/utils/textbook';
-
-	const { theme } = resolveConfig(tailwindConfig);
 
 	$: placeHolderData = Array($tokens.length)
 		.fill(0)
@@ -58,6 +55,7 @@
 	let attentionMatrixWidth = 0;
 
 	let isAttentionExpanded = false;
+	let showDetailMatrices = false;
 
 	const blockId = getContext<string | number | null>('block-id') ?? null;
 
@@ -94,6 +92,8 @@
 		mainSection?.addEventListener('click', handleOutsideClick);
 		return () => {
 			mainSection?.removeEventListener('click', handleOutsideClick);
+			expandTl.kill();
+			collapseTl.kill();
 		};
 	});
 
@@ -104,12 +104,16 @@
 	// google analytics
 	let startTime = 0;
 
-	const expandAttention = () => {
+	const expandAttention = async () => {
 		highlightAttentionPath();
 
 		isAttentionExpanded = true;
+		showDetailMatrices = true;
 		isExpandOrCollapseRunning.set(true);
+		await tick();
 		collapseTl.progress(1);
+		expandTl.kill();
+		expandTl = gsap.timeline();
 
 		const keyPaths = document.querySelectorAll<SVGPathElement>('div.sankey g.attention path.key-to-attention');
 		const queryPaths = document.querySelectorAll<SVGPathElement>('div.sankey g.attention path.query-to-attention');
@@ -261,6 +265,8 @@
 		isAttentionExpanded = false;
 		isExpandOrCollapseRunning.set(true);
 		expandTl.progress(1);
+		collapseTl.kill();
+		collapseTl = gsap.timeline();
 		collapseTl.to([attentionQK, attentionMask, attentionSoftmax], {
 			opacity: 0,
 			display: 'none',
@@ -340,20 +346,22 @@
 			})}
 			bind:this={attentionQK}
 		>
-			<Matrix
-				className="main"
-				data={queryKey}
-				showSize={false}
-				cellHeight={cellSize}
-				cellWidth={cellSize}
-				rowGap={3}
-				colGap={3}
-				shape={'circle'}
-				colorScale={qkColorScale}
-				{onMouseOverCell}
-				{onMouseOutCell}
-				{showTooltip}
-			/>
+			{#if showDetailMatrices}
+				<Matrix
+					className="main"
+					data={queryKey}
+					showSize={false}
+					cellHeight={cellSize}
+					cellWidth={cellSize}
+					rowGap={3}
+					colGap={3}
+					shape={'circle'}
+					colorScale={qkColorScale}
+					{onMouseOverCell}
+					{onMouseOutCell}
+					{showTooltip}
+				/>
+			{/if}
 			<TextbookTooltip id="masked-self-attention">
 				<div class="matrix-label">Dot product</div>
 			</TextbookTooltip>
@@ -391,34 +399,36 @@
 			</svg>
 
 			<div>
-				<Matrix
-					className="prev absolute top-0 left-0 pointer-events-none"
-					data={queryKey}
-					showSize={false}
-					cellHeight={cellSize}
-					cellWidth={cellSize}
-					rowGap={3}
-					colGap={3}
-					shape={'circle'}
-					colorScale={qkColorScale}
-					{onMouseOverCell}
-					{onMouseOutCell}
-					{showTooltip}
-				/>
-				<Matrix
-					className="main opacity-0"
-					data={maskArray(masked)}
-					showSize={false}
-					cellHeight={cellSize}
-					cellWidth={cellSize}
-					rowGap={3}
-					colGap={3}
-					shape={'circle'}
-					colorScale={maskedColorScale}
-					{onMouseOverCell}
-					{onMouseOutCell}
-					{showTooltip}
-				/>
+				{#if showDetailMatrices}
+					<Matrix
+						className="prev absolute top-0 left-0 pointer-events-none"
+						data={queryKey}
+						showSize={false}
+						cellHeight={cellSize}
+						cellWidth={cellSize}
+						rowGap={3}
+						colGap={3}
+						shape={'circle'}
+						colorScale={qkColorScale}
+						{onMouseOverCell}
+						{onMouseOutCell}
+						{showTooltip}
+					/>
+					<Matrix
+						className="main opacity-0"
+						data={maskArray(masked)}
+						showSize={false}
+						cellHeight={cellSize}
+						cellWidth={cellSize}
+						rowGap={3}
+						colGap={3}
+						shape={'circle'}
+						colorScale={maskedColorScale}
+						{onMouseOverCell}
+						{onMouseOutCell}
+						{showTooltip}
+					/>
+				{/if}
 			</div>
 			<TextbookTooltip id="masked-self-attention">
 				<div class="matrix-label">Scaling · Mask</div>
@@ -459,34 +469,36 @@
 				/>
 			</svg>
 			<div>
-				<Matrix
-					className="prev absolute top-0 left-0  pointer-events-none"
-					data={maskArray(masked)}
-					showSize={false}
-					cellHeight={cellSize}
-					cellWidth={cellSize}
-					rowGap={3}
-					colGap={3}
-					shape={'circle'}
-					colorScale={maskedColorScale}
-					{onMouseOverCell}
-					{onMouseOutCell}
-					{showTooltip}
-				/>
-				<Matrix
-					className="main opacity-0"
-					data={maskArray(softmaxed)}
-					showSize={false}
-					cellHeight={cellSize}
-					cellWidth={cellSize}
-					rowGap={3}
-					colGap={3}
-					shape={'circle'}
-					colorScale={softmaxColorScale}
-					{onMouseOverCell}
-					{onMouseOutCell}
-					{showTooltip}
-				/>
+				{#if showDetailMatrices}
+					<Matrix
+						className="prev absolute top-0 left-0  pointer-events-none"
+						data={maskArray(masked)}
+						showSize={false}
+						cellHeight={cellSize}
+						cellWidth={cellSize}
+						rowGap={3}
+						colGap={3}
+						shape={'circle'}
+						colorScale={maskedColorScale}
+						{onMouseOverCell}
+						{onMouseOutCell}
+						{showTooltip}
+					/>
+					<Matrix
+						className="main opacity-0"
+						data={maskArray(softmaxed)}
+						showSize={false}
+						cellHeight={cellSize}
+						cellWidth={cellSize}
+						rowGap={3}
+						colGap={3}
+						shape={'circle'}
+						colorScale={softmaxColorScale}
+						{onMouseOverCell}
+						{onMouseOutCell}
+						{showTooltip}
+					/>
+				{/if}
 			</div>
 
 			<TextbookTooltip id="masked-self-attention">

@@ -67,50 +67,50 @@
 
 	let currentBlockIdx = $blockIdxTemp;
 
-	blockIdxTemp.subscribe((newIdx) => {
-		if (newIdx === currentBlockIdx) return;
-
-		// 2->1
-		if (currentBlockIdx === 1 && newIdx === 0) {
-			animateBackwardTransition({ asyncTime: 0 });
-			currentBlockIdx = newIdx;
-			return;
-		}
-		//11->12
-		if (currentBlockIdx === $modelMeta.layer_num - 2 && newIdx === $modelMeta.layer_num - 1) {
-			animateForwardTransition({ asyncTime: 0 });
-			currentBlockIdx = newIdx;
-			return;
-		}
-
-		// 12->1
-		if (currentBlockIdx === $modelMeta.layer_num - 1 && newIdx === 0) {
-			animateForwardTransition();
-			currentBlockIdx = newIdx;
-			return;
-		}
-		// 1->12
-		if (newIdx === $modelMeta.layer_num - 1 && currentBlockIdx === 0) {
-			animateBackwardTransition();
-			currentBlockIdx = newIdx;
-			return;
-		}
-
-		if (newIdx > currentBlockIdx) {
-			animateForwardTransition();
-			currentBlockIdx = newIdx;
-			return;
-		}
-
-		if (newIdx < currentBlockIdx) {
-			animateBackwardTransition();
-			currentBlockIdx = newIdx;
-			return;
-		}
-	});
-
 	// transformer block bounding
 	onMount(() => {
+		const unsubscribeBlock = blockIdxTemp.subscribe((newIdx) => {
+			if (newIdx === currentBlockIdx) return;
+
+			// 2->1
+			if (currentBlockIdx === 1 && newIdx === 0) {
+				animateBackwardTransition({ asyncTime: 0 });
+				currentBlockIdx = newIdx;
+				return;
+			}
+			//11->12
+			if (currentBlockIdx === $modelMeta.layer_num - 2 && newIdx === $modelMeta.layer_num - 1) {
+				animateForwardTransition({ asyncTime: 0 });
+				currentBlockIdx = newIdx;
+				return;
+			}
+
+			// 12->1
+			if (currentBlockIdx === $modelMeta.layer_num - 1 && newIdx === 0) {
+				animateForwardTransition();
+				currentBlockIdx = newIdx;
+				return;
+			}
+			// 1->12
+			if (newIdx === $modelMeta.layer_num - 1 && currentBlockIdx === 0) {
+				animateBackwardTransition();
+				currentBlockIdx = newIdx;
+				return;
+			}
+
+			if (newIdx > currentBlockIdx) {
+				animateForwardTransition();
+				currentBlockIdx = newIdx;
+				return;
+			}
+
+			if (newIdx < currentBlockIdx) {
+				animateBackwardTransition();
+				currentBlockIdx = newIdx;
+				return;
+			}
+		});
+
 		const setPosition = () => {
 			const scrollLeft = window.scrollX;
 			const topbarHeight = document.querySelector<HTMLElement>('.top-bar')?.offsetHeight ?? 0;
@@ -133,11 +133,24 @@
 		};
 		setPosition();
 
-		resizeObserver = new ResizeObserver((entries) => {
-			setPosition();
-		});
+		let posRaf = 0;
+		const schedulePosition = () => {
+			if (posRaf) return;
+			posRaf = requestAnimationFrame(() => {
+				posRaf = 0;
+				setPosition();
+			});
+		};
+
+		resizeObserver = new ResizeObserver(schedulePosition);
 		const elements = document?.querySelectorAll('.resize-watch');
 		elements.forEach((el) => resizeObserver.observe(el));
+
+		return () => {
+			if (posRaf) cancelAnimationFrame(posRaf);
+			resizeObserver.disconnect();
+			unsubscribeBlock();
+		};
 	});
 
 	const onClickNext = (e: MouseEvent) => {

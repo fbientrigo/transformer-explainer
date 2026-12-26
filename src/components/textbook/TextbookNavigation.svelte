@@ -289,11 +289,10 @@
 						bottom: 100%;
 						left: 10%;
 						margin-bottom: 0.5rem;
-						background: rgba(255, 255, 255, 0.95);
+						background: rgba(255, 255, 255, 0.96);
 						border: 1px solid rgba(229, 231, 235, 0.3);
 						border-radius: 8px;
 						box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-						backdrop-filter: blur(10px);
 						height: 300px;
 						overflow-y: auto;
 						min-width: 200px;

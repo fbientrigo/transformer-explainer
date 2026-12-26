@@ -11,8 +11,7 @@
 	} from '~/store';
 	import * as d3 from 'd3';
 	import { onMount, tick } from 'svelte';
-	import resolveConfig from 'tailwindcss/resolveConfig';
-	import tailwindConfig from '../../tailwind.config';
+	import { theme } from '~/constants/theme';
 	import { gradientMap } from '~/constants/gradient';
 	import {
 		ATTENTION_HEAD_1,
@@ -24,8 +23,6 @@
 		TRANSFORMER_BLOCKS
 	} from '~/constants/opacity';
 	import { textPages } from '~/utils/textbookPages';
-
-	const { theme } = resolveConfig(tailwindConfig);
 
 	let svgBackEl: SVGSVGElement;
 	let svgEl: SVGSVGElement;
@@ -556,66 +553,75 @@
 
 	const drawPath = async () => {
 		await tick();
+		if (!svgEl || !svgBackEl) return;
 		const svg = d3.select<SVGSVGElement, unknown>(svgEl);
 		const svgBack = d3.select<SVGSVGElement, unknown>(svgBackEl);
+		const includeNext = $isOnBlockTransition;
 
-		[
+		// Batch all DOM measurements before mutating SVG paths to avoid layout thrashing.
+		const measuredLayers = [
 			{ dataMap: pathMap, svg },
 			{ dataMap: backPathMap, svg: svgBack }
-		].forEach(({ dataMap, svg }) => {
-			const g = svg
-				.selectAll<SVGGElement, string>('g.path-group')
-				.data(Object.keys(dataMap))
+		].map(({ dataMap, svg: layerSvg }) => {
+			const keys = Object.keys(dataMap).filter(
+				(key) => includeNext || !key.startsWith('next')
+			);
+			const groups = keys.map((key) => {
+				const paths: PathDrawing[] = dataMap[key].flatMap((item) => {
+					const { from, to, curve, pathGenerator, gradientId, unique, ...rest } = item;
+					const sources = d3.selectAll<Element, unknown>(from).nodes();
+					const targets = d3.selectAll<Element, unknown>(to).nodes();
+
+					return sources.map((src, i) => {
+						const source = src?.getBoundingClientRect();
+						const target = targets[i]?.getBoundingClientRect();
+
+						const curveOffset = curve || defaultCurveOffset;
+						const generator = pathGenerator || defaultPathGenerator;
+						const path = source && target ? generator(source, target, curveOffset) : '';
+
+						const isLast = targets.length > 1 && i === sources.length - 1;
+						let gradUrl = gradientId ?? '';
+
+						if (gradientId && isLast && !unique && document.getElementById(gradientId + '-last')) {
+							gradUrl = gradientId + '-last';
+						}
+
+						return {
+							isLast: i === sources.length - 1,
+							path,
+							fill:
+								item.type === 'stroke'
+									? 'none'
+									: item.gradientId
+										? `url(#${gradUrl})`
+										: item.fill,
+							opacity: item.opacity,
+							stroke:
+								item.type === 'stroke'
+									? item.gradientId
+										? `url(#${item.gradientId})`
+										: item.fill ?? 'none'
+									: 'none',
+							clickable: !!item.onMouseClick,
+							...rest
+						};
+					});
+				});
+				return { key, paths };
+			});
+			return { svg: layerSvg, groups };
+		});
+
+		measuredLayers.forEach(({ svg: layerSvg, groups }) => {
+			const g = layerSvg
+				.selectAll<SVGGElement, { key: string; paths: PathDrawing[] }>('g.path-group')
+				.data(groups, (d) => d.key)
 				.join('g')
-				.attr('class', (d) => `path-group ${d}`);
+				.attr('class', (d) => `path-group ${d.key}`);
 
 			g.selectAll<SVGPathElement, PathDrawing>('path.sankey-path')
-				.data((d): PathDrawing[] => {
-					const data = dataMap[d].map((item) => {
-						const { from, to, curve, pathGenerator, gradientId, unique, ...rest } = item;
-						const sources = d3.selectAll<Element, unknown>(from).nodes();
-						const targets = d3.selectAll<Element, unknown>(to).nodes();
-
-						return sources.map((src, i) => {
-							const source = src?.getBoundingClientRect();
-							const target = targets[i]?.getBoundingClientRect();
-
-							const curveOffset = curve || defaultCurveOffset;
-
-							const generator = pathGenerator || defaultPathGenerator;
-							const path = source && target ? generator(source, target, curveOffset) : '';
-
-							const isLast = targets.length > 1 && i === sources.length - 1;
-							let gradUrl = gradientId ?? '';
-
-							if (gradientId && isLast && !unique && document.getElementById(gradientId + '-last')) {
-								gradUrl = gradientId + '-last';
-							}
-
-							return {
-								isLast: i === sources.length - 1,
-								path,
-								fill:
-									item.type === 'stroke'
-										? 'none'
-										: item.gradientId
-											? `url(#${gradUrl})`
-											: item.fill,
-								opacity: item.opacity,
-								stroke:
-									item.type === 'stroke'
-										? item.gradientId
-											? `url(#${item.gradientId})`
-											: item.fill ?? 'none'
-										: 'none',
-								clickable: !!item.onMouseClick,
-								...rest
-							};
-						});
-					});
-
-					return data.flat();
-				})
+				.data((d) => d.paths)
 				.join('path')
 				.attr('class', (d) => `sankey-path ${d.id || ''} ${d.isLast ? 'last' : ''}`)
 				.attr('fill', (d) => d.fill ?? 'none')
@@ -653,13 +659,25 @@
 		return { curveOffset };
 	};
 
+	let rafId = 0;
+	let pendingResiduals = false;
+
+	const scheduleUpdate = (withResiduals = false) => {
+		if (withResiduals) pendingResiduals = true;
+		if (rafId || typeof requestAnimationFrame === 'undefined') return;
+		rafId = requestAnimationFrame(() => {
+			rafId = 0;
+			const runResiduals = pendingResiduals;
+			pendingResiduals = false;
+			void drawPath();
+			if (runResiduals) drawResidualPath();
+		});
+	};
+
 	onMount(() => {
 		createGradients();
 
-		const updateSvgs = () => {
-			drawPath();
-			drawResidualPath();
-		};
+		const updateSvgs = () => scheduleUpdate(true);
 
 		// animate during resizing
 		resizeObserver = new ResizeObserver(updateSvgs);
@@ -671,20 +689,24 @@
 		if (transition) resizeObserver.observe(transition);
 
 		// redraw when data updated
-		const unsubscribeAttnIdx = attentionHeadIdx.subscribe(async (newIdx) => {
-			drawPath();
+		const unsubscribeAttnIdx = attentionHeadIdx.subscribe(() => {
+			scheduleUpdate(false);
+		});
+		const unsubscribeTransition = isOnBlockTransition.subscribe(() => {
+			scheduleUpdate(false);
 		});
 
 		return () => {
+			if (rafId) cancelAnimationFrame(rafId);
 			resizeObserver.disconnect();
 			unsubscribeAttnIdx();
+			unsubscribeTransition();
 		};
 	});
 
 	$: if (typeof window !== 'undefined') {
 		if ($tokens) {
-			drawPath();
-			drawResidualPath();
+			scheduleUpdate(true);
 		}
 	}
 
