@@ -15,6 +15,7 @@ import random
 from pathlib import Path
 
 SCHEMA = "workshop.snapshot.v1"
+MAX_TRAINING_POINTS = 200
 DEFAULT_CORPUS = (
     "Los modelos de lenguaje aprenden patrones a partir de secuencias. "
     "La atención combina información de tokens anteriores. "
@@ -65,6 +66,55 @@ def load_corpus(path: Path | None) -> tuple[str, list[str], list[int]]:
         raise ValueError("This simple character tokenizer supports 2..256 distinct characters")
     vocab = {char: i for i, char in enumerate(alphabet)}
     return text, alphabet, [vocab[ch] for ch in text]
+
+
+def downsample_history(
+    history: list[dict[str, int | float]], max_points: int = MAX_TRAINING_POINTS
+) -> list[dict[str, int | float]]:
+    if len(history) <= max_points:
+        return history
+    if max_points <= 1:
+        return history[-max_points:] if max_points == 1 else []
+    last = len(history) - 1
+    return [history[round(i * last / (max_points - 1))] for i in range(max_points)]
+
+
+def build_snapshot(
+    *,
+    layers: int,
+    heads: int,
+    embedding: int,
+    parameter_count: int,
+    preview: str,
+    vocab: dict[str, int],
+    matrices: list[dict[str, object]],
+    candidates: list[dict[str, object]],
+    selected_token: str,
+    steps: int,
+    history: list[dict[str, int | float]],
+    device: str,
+) -> dict[str, object]:
+    return {
+        "schema": SCHEMA,
+        "model": {
+            "id": "tiny-decoder-local",
+            "architecture": "decoder-transformer",
+            "source": "local-pytorch",
+            "tokenizer": "character",
+            "layers": layers,
+            "heads": heads,
+            "embeddingDim": embedding,
+            "parameterCount": parameter_count,
+        },
+        "input": {"tokens": list(preview), "tokenIds": [vocab[ch] for ch in preview]},
+        "layers": matrices,
+        "output": {"candidates": candidates, "selectedToken": selected_token},
+        "training": {
+            "steps": steps,
+            "losses": downsample_history(history),
+            "device": device,
+        },
+    }
 
 
 def count_parameters(vocab: int, embedding: int, layers: int, context: int) -> int:
@@ -215,23 +265,20 @@ def main(argv: list[str] | None = None) -> int:
             for layer, weight in enumerate(weights)
         ]
 
-    snapshot = {
-        "schema": SCHEMA,
-        "model": {
-            "id": "tiny-decoder-local",
-            "architecture": "decoder-transformer",
-            "source": "local-pytorch",
-            "tokenizer": "character",
-            "layers": args.layers,
-            "heads": args.heads,
-            "embeddingDim": args.embedding,
-            "parameterCount": actual_parameters
-        },
-        "input": {"tokens": list(preview), "tokenIds": [vocab[ch] for ch in preview]},
-        "layers": matrices,
-        "output": {"candidates": candidates, "selectedToken": alphabet[int(last.argmax())]},
-        "training": {"steps": args.steps, "losses": history, "device": str(device)}
-    }
+    snapshot = build_snapshot(
+        layers=args.layers,
+        heads=args.heads,
+        embedding=args.embedding,
+        parameter_count=actual_parameters,
+        preview=preview,
+        vocab=vocab,
+        matrices=matrices,
+        candidates=candidates,
+        selected_token=alphabet[int(last.argmax())],
+        steps=args.steps,
+        history=history,
+        device=str(device),
+    )
     rendered = json.dumps(snapshot, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
     if len(rendered.encode("utf-8")) > 4 * 1024 * 1024:
         raise ValueError("Export too large; reduce --context or layers/heads")

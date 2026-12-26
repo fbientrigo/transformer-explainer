@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ts from 'typescript';
@@ -37,4 +39,37 @@ test('rejects oversized, malformed, noncausal and inconsistent snapshots', () =>
   assert.throws(() => parseSnapshot(JSON.stringify(nan)));
   const unsafe = sample();unsafe.model.id='<script>alert(1)</script>'; // escaped by Svelte, not evaluated
   assert.equal(parseSnapshot(JSON.stringify(unsafe)).model.id,unsafe.model.id);
+});
+
+test('tiny_model.py snapshot builder downsamples >200 training steps to pass parseSnapshot', () => {
+  const toolsDir = fileURLToPath(new URL('../tools', import.meta.url));
+  const pyCode = [
+    'import json, sys',
+    'sys.path.insert(0, sys.argv[1])',
+    'import tiny_model',
+    'history = [{"step": s, "loss": round(3.0 / s, 6)} for s in range(1, 251)]',
+    'snap = tiny_model.build_snapshot(',
+    '  layers=1, heads=1, embedding=32, parameter_count=1000,',
+    '  preview="abc", vocab={"a": 0, "b": 1, "c": 2},',
+    '  matrices=[{"index": 0, "attention": [[[1.0, 0.0, 0.0], [0.5, 0.5, 0.0], [0.25, 0.25, 0.5]]]}],',
+    '  candidates=[{"token": "a", "logit": 2.0}, {"token": "b", "logit": 1.0}],',
+    '  selected_token="a", steps=250, history=history, device="cpu"',
+    ')',
+    'print(json.dumps(snap))'
+  ].join('\n');
+  let raw;
+  for (const bin of process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python']) {
+    try {
+      raw = execFileSync(bin, ['-c', pyCode, toolsDir], { encoding: 'utf8' });
+      break;
+    } catch (err) {
+      if (err?.code !== 'ENOENT') throw err;
+    }
+  }
+  assert.ok(raw, 'Python interpreter not found to verify tiny_model.py snapshot builder');
+  const parsed = parseSnapshot(raw);
+  assert.equal(parsed.training?.steps, 250);
+  assert.equal(parsed.training?.losses.length, 200);
+  assert.equal(parsed.training?.losses[0].step, 1);
+  assert.equal(parsed.training?.losses[199].step, 250);
 });
